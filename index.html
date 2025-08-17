@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মাসিক আয়-ব্যয়ের হিসাব</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF Libraries for Invoice Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f7f7f7; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+        .form-input { transition: all 0.2s ease-in-out; }
+        .card-shadow { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05); }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-12">
+             <h1 class="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-violet-600 pb-2">
+                মাসিক আয়-ব্যয়ের হিসাব
+            </h1>
+            <p class="text-gray-500 mt-2 text-lg">আপনার মাসিক লেনদেন ট্র্যাক এবং পরিচালনা করুন।</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Column: Forms & Month List -->
+            <div class="lg:col-span-1 space-y-8">
+                
+                <!-- Add New Income/Expense Form -->
+                <div class="bg-white p-6 rounded-xl card-shadow">
+                    <div id="form-tabs" class="flex border-b mb-6">
+                        <button class="tab-btn flex-1 py-2 text-lg font-semibold border-b-2 border-green-500 text-green-600" data-form="income">
+                            <i class="ph-bold ph-arrow-circle-down mr-2"></i>আয়
+                        </button>
+                        <button class="tab-btn flex-1 py-2 text-lg font-semibold border-b-2 border-transparent text-gray-400" data-form="expense">
+                            <i class="ph-bold ph-arrow-circle-up mr-2"></i>খরচ
+                        </button>
+                    </div>
+
+                    <!-- Add Income Form -->
+                    <form id="add-income-form" class="space-y-4">
+                        <h2 class="text-xl font-semibold text-gray-700">নতুন আয় যোগ করুন</h2>
+                        <div>
+                            <label for="source" class="block text-sm font-medium text-gray-600">আয়ের উৎস</label>
+                            <input type="text" id="source" name="source" placeholder="যেমনঃ বাবা" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label for="income_amount" class="block text-sm font-medium text-gray-600">টাকার পরিমাণ</label>
+                            <input type="number" id="income_amount" name="amount" step="0.01" placeholder="যেমনঃ 20000" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label for="received_date" class="block text-sm font-medium text-gray-600">পাওয়ার তারিখ</label>
+                            <input type="date" id="received_date" name="received_date" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <button type="submit" class="w-full flex justify-center items-center bg-green-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-green-600 transition duration-150 shadow-sm">
+                            <i class="ph-bold ph-check-circle mr-2"></i> আয় যোগ করুন
+                        </button>
+                    </form>
+
+                    <!-- Add Expense Form -->
+                    <form id="add-expense-form" class="space-y-4 hidden">
+                        <h2 class="text-xl font-semibold text-gray-700">নতুন খরচ যোগ করুন</h2>
+                        <div>
+                            <label for="description" class="block text-sm font-medium text-gray-600">খরচের বিবরণ</label>
+                            <input type="text" id="description" name="description" placeholder="যেমনঃ বাসা ভাড়া" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label for="expense_amount" class="block text-sm font-medium text-gray-600">টাকার পরিমাণ</label>
+                            <input type="number" id="expense_amount" name="amount" step="0.01" placeholder="যেমনঃ 15000" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label for="expense_date" class="block text-sm font-medium text-gray-600">খরচের তারিখ</label>
+                            <input type="date" id="expense_date" name="expense_date" class="form-input mt-1 block w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <button type="submit" class="w-full flex justify-center items-center bg-red-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-red-600 transition duration-150 shadow-sm">
+                           <i class="ph-bold ph-check-circle mr-2"></i> খরচ যোগ করুন
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Month List -->
+                <div class="bg-white p-6 rounded-xl card-shadow">
+                    <h2 class="text-xl font-semibold mb-4 border-b pb-3">মাস নির্বাচন করুন</h2>
+                    <div id="months-list" class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                        <p class="text-gray-500">Loading months...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Details -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl card-shadow">
+                <div class="mb-6 border-b pb-4 flex justify-between items-center">
+                    <div>
+                         <h2 id="details-month-title" class="text-3xl font-bold text-gray-700">মাসিক হিসাব</h2>
+                         <p class="text-gray-500">একটি মাস নির্বাচন করুন</p>
+                    </div>
+                    <button id="download-invoice-btn" class="hidden flex items-center px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-150 shadow-sm">
+                        <i class="ph-bold ph-download-simple mr-2"></i> Download Invoice
+                    </button>
+                </div>
+                
+                <!-- Monthly Summary -->
+                <div id="summary-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 text-left">
+                    <div class="bg-green-50/50 p-4 rounded-lg">
+                        <div class="flex items-center">
+                            <div class="p-3 bg-green-100 rounded-full mr-4"><i class="ph-bold ph-wallet text-2xl text-green-600"></i></div>
+                            <div>
+                                <h3 class="text-md font-medium text-gray-500">মোট আয়</h3>
+                                <p id="total-income" class="text-2xl font-bold text-gray-800">0.00</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-red-50/50 p-4 rounded-lg">
+                         <div class="flex items-center">
+                            <div class="p-3 bg-red-100 rounded-full mr-4"><i class="ph-bold ph-shopping-cart text-2xl text-red-600"></i></div>
+                            <div>
+                                <h3 class="text-md font-medium text-gray-500">মোট খরচ</h3>
+                                <p id="total-expense" class="text-2xl font-bold text-gray-800">0.00</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-blue-50/50 p-4 rounded-lg">
+                         <div class="flex items-center">
+                            <div class="p-3 bg-blue-100 rounded-full mr-4"><i class="ph-bold ph-piggy-bank text-2xl text-blue-600"></i></div>
+                            <div>
+                                <h3 class="text-md font-medium text-gray-500">সঞ্চয়</h3>
+                                <p id="total-savings" class="text-2xl font-bold text-gray-800">0.00</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Details Section -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[55vh] overflow-y-auto custom-scrollbar p-2">
+                    <!-- Income Details -->
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3 text-green-600">আয়ের বিবরণ</h3>
+                        <div id="income-table-container"></div>
+                        <p id="no-incomes-message" class="text-gray-500 py-4 text-center">এই মাসে কোনো আয়ের তথ্য নেই।</p>
+                    </div>
+                    <!-- Expense Details -->
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3 text-red-600">খরচের বিবরণ</h3>
+                        <div id="expense-table-container"></div>
+                        <p id="no-expenses-message" class="text-gray-500 py-4 text-center">এই মাসে কোনো খরচের তথ্য নেই।</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmation-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-60 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-11/12 max-w-sm mx-auto transform transition-all duration-300 scale-95 opacity-0">
+            <h2 class="text-lg font-bold mb-4">নিশ্চিত করুন</h2>
+            <p id="modal-text" class="mb-6 text-gray-600">আপনি কি সত্যিই এই আইটেমটি মুছে ফেলতে চান?</p>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-delete-btn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition">না</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition">হ্যাঁ, মুছে ফেলুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Element References ---
+            const monthsList = document.getElementById('months-list');
+            const detailsMonthTitle = document.getElementById('details-month-title');
+            
+            const incomeTableContainer = document.getElementById('income-table-container');
+            const noIncomesMessage = document.getElementById('no-incomes-message');
+            const expenseTableContainer = document.getElementById('expense-table-container');
+            const noExpensesMessage = document.getElementById('no-expenses-message');
+
+            const totalIncomeEl = document.getElementById('total-income');
+            const totalExpenseEl = document.getElementById('total-expense');
+            const totalSavingsEl = document.getElementById('total-savings');
+
+            const addIncomeForm = document.getElementById('add-income-form');
+            const addExpenseForm = document.getElementById('add-expense-form');
+
+            const confirmationModal = document.getElementById('confirmation-modal');
+            const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+            const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+            const downloadInvoiceBtn = document.getElementById('download-invoice-btn');
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            
+            let itemToDelete = { id: null, type: null };
+            let currentMonthData = { incomes: [], expenses: [], month: null };
+
+            // --- Form Tabs Logic ---
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const formType = button.dataset.form;
+                    
+                    tabButtons.forEach(btn => {
+                        btn.classList.remove('border-green-500', 'text-green-600', 'border-red-500', 'text-red-600');
+                        btn.classList.add('border-transparent', 'text-gray-400');
+                    });
+
+                    if (formType === 'income') {
+                        button.classList.add('border-green-500', 'text-green-600');
+                        addIncomeForm.classList.remove('hidden');
+                        addExpenseForm.classList.add('hidden');
+                    } else {
+                        button.classList.add('border-red-500', 'text-red-600');
+                        addExpenseForm.classList.remove('hidden');
+                        addIncomeForm.classList.add('hidden');
+                    }
+                });
+            });
+
+
+            // --- Helper Function ---
+            const formatMonth = (monthStr) => new Date(monthStr + '-01').toLocaleString('en-US', { month: 'long', year: 'numeric' });
+            
+            // --- API Fetch Functions ---
+            const fetchData = async (url) => {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    return [];
+                }
+            };
+
+            // --- UI Update Functions ---
+            const createTable = (data, headers, type) => {
+                const table = document.createElement('table');
+                table.className = 'min-w-full';
+                table.innerHTML = `
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">${headers[0]}</th>
+                            <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">${headers[1]}</th>
+                            <th class="px-3 py-2 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">${headers[2]}</th>
+                            <th class="px-3 py-2 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white"></tbody>
+                `;
+                const tbody = table.querySelector('tbody');
+                let total = 0;
+                data.forEach((item, index) => {
+                    const date = type === 'income' ? item.received_date : item.expense_date;
+                    const description = type === 'income' ? item.source : item.description;
+                    const amount = parseFloat(item.amount);
+                    total += amount;
+                    const row = tbody.insertRow();
+                    row.className = 'border-b border-gray-100';
+                    row.innerHTML = `
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">${date}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-800">${description}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-800 text-right font-medium">${amount.toFixed(2)}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-right">
+                            <button class="text-gray-400 hover:text-red-600 delete-btn" data-id="${item.id}" data-type="${type}"><i class="ph-bold ph-trash text-lg"></i></button>
+                        </td>
+                    `;
+                });
+                return { table, total };
+            };
+
+            // --- Main Logic Functions ---
+            async function fetchMonths() {
+                const months = await fetchData('api.php?action=get_months');
+                monthsList.innerHTML = '';
+                if (months.length > 0) {
+                    months.forEach(item => {
+                        const monthBtn = document.createElement('button');
+                        monthBtn.className = 'w-full text-left p-3 bg-gray-100 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-blue-500';
+                        monthBtn.textContent = formatMonth(item.month);
+                        monthBtn.dataset.month = item.month;
+                        monthBtn.onclick = () => {
+                            document.querySelectorAll('#months-list button').forEach(btn => {
+                                btn.classList.remove('bg-blue-600', 'text-white', 'font-semibold');
+                            });
+                            monthBtn.classList.add('bg-blue-600', 'text-white', 'font-semibold');
+                            fetchMonthlyData(item.month);
+                        };
+                        monthsList.appendChild(monthBtn);
+                    });
+                    if (monthsList.firstChild) monthsList.firstChild.click();
+                } else {
+                    monthsList.innerHTML = '<p class="text-gray-500">No data found.</p>';
+                    fetchMonthlyData(null); // Clear details if no months
+                }
+            }
+
+            async function fetchMonthlyData(month) {
+                if (!month) {
+                    detailsMonthTitle.textContent = 'মাসিক হিসাব';
+                    incomeTableContainer.innerHTML = '';
+                    expenseTableContainer.innerHTML = '';
+                    noIncomesMessage.style.display = 'block';
+                    noExpensesMessage.style.display = 'block';
+                    totalIncomeEl.textContent = '0.00';
+                    totalExpenseEl.textContent = '0.00';
+                    totalSavingsEl.textContent = '0.00';
+                    downloadInvoiceBtn.classList.add('hidden');
+                    currentMonthData = { incomes: [], expenses: [], month: null };
+                    return;
+                }
+
+                detailsMonthTitle.textContent = formatMonth(month);
+                downloadInvoiceBtn.classList.remove('hidden');
+                currentMonthData.month = month;
+
+                const incomes = await fetchData(`api.php?action=get_incomes&month=${month}`);
+                currentMonthData.incomes = incomes;
+                incomeTableContainer.innerHTML = '';
+                let totalIncome = 0;
+                if (incomes.length > 0) {
+                    noIncomesMessage.style.display = 'none';
+                    const { table, total } = createTable(incomes, ['Date', 'Source', 'Amount'], 'income');
+                    incomeTableContainer.appendChild(table);
+                    totalIncome = total;
+                } else {
+                    noIncomesMessage.style.display = 'block';
+                }
+
+                const expenses = await fetchData(`api.php?action=get_expenses&month=${month}`);
+                currentMonthData.expenses = expenses;
+                expenseTableContainer.innerHTML = '';
+                let totalExpense = 0;
+                if (expenses.length > 0) {
+                    noExpensesMessage.style.display = 'none';
+                    const { table, total } = createTable(expenses, ['Date', 'Description', 'Amount'], 'expense');
+                    expenseTableContainer.appendChild(table);
+                    totalExpense = total;
+                } else {
+                    noExpensesMessage.style.display = 'block';
+                }
+
+                totalIncomeEl.textContent = totalIncome.toFixed(2);
+                totalExpenseEl.textContent = totalExpense.toFixed(2);
+                const savings = totalIncome - totalExpense;
+                totalSavingsEl.textContent = savings.toFixed(2);
+                totalSavingsEl.classList.toggle('text-red-600', savings < 0);
+                totalSavingsEl.classList.toggle('text-gray-800', savings >= 0);
+            }
+            
+            // --- Invoice Generation ---
+            function generateInvoice() {
+                if (!currentMonthData.month) return;
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                const monthName = formatMonth(currentMonthData.month);
+                const totalIncome = parseFloat(totalIncomeEl.textContent);
+                const totalExpense = parseFloat(totalExpenseEl.textContent);
+                const totalSavings = parseFloat(totalSavingsEl.textContent);
+
+                doc.setFontSize(20);
+                doc.text("Monthly Financial Report", 105, 20, null, null, "center");
+                doc.setFontSize(14);
+                doc.text(monthName, 105, 30, null, null, "center");
+
+                doc.autoTable({
+                    startY: 40,
+                    body: [
+                        ['Total Income', `${totalIncome.toFixed(2)} BDT`],
+                        ['Total Expense', `${totalExpense.toFixed(2)} BDT`],
+                        ['Savings / Deficit', `${totalSavings.toFixed(2)} BDT`],
+                    ],
+                    theme: 'grid',
+                    styles: { fontSize: 12, fontStyle: 'bold' }
+                });
+
+                if (currentMonthData.incomes.length > 0) {
+                    doc.autoTable({
+                        startY: doc.autoTable.previous.finalY + 15,
+                        head: [['Date', 'Source', 'Amount (BDT)']],
+                        body: currentMonthData.incomes.map(item => [item.received_date, item.source, parseFloat(item.amount).toFixed(2)]),
+                        headStyles: { fillColor: [34, 197, 94] },
+                        didDrawPage: (data) => doc.text('Income Details', data.settings.margin.left, doc.autoTable.previous.finalY + 12)
+                    });
+                }
+
+                if (currentMonthData.expenses.length > 0) {
+                    doc.autoTable({
+                        startY: doc.autoTable.previous.finalY + 15,
+                        head: [['Date', 'Description', 'Amount (BDT)']],
+                        body: currentMonthData.expenses.map(item => [item.expense_date, item.description, parseFloat(item.amount).toFixed(2)]),
+                        headStyles: { fillColor: [239, 68, 68] },
+                        didDrawPage: (data) => doc.text('Expense Details', data.settings.margin.left, doc.autoTable.previous.finalY + 12)
+                    });
+                }
+                
+                const pageCount = doc.internal.getNumberOfPages();
+                for(let i = 1; i <= pageCount; i++) {
+                    doc.setPage(i);
+                    doc.setFontSize(10);
+                    doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 20, doc.internal.pageSize.height - 10, null, null, "center");
+                    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, doc.internal.pageSize.height - 10);
+                }
+
+                doc.save(`Invoice-${currentMonthData.month}.pdf`);
+            }
+
+            downloadInvoiceBtn.addEventListener('click', generateInvoice);
+
+            // --- Modal and Delete Logic ---
+            function showModal(id, type) {
+                itemToDelete = { id, type };
+                confirmationModal.classList.remove('hidden');
+                setTimeout(() => {
+                    confirmationModal.querySelector('div').classList.remove('scale-95', 'opacity-0');
+                }, 10);
+            }
+
+            function hideModal() {
+                confirmationModal.querySelector('div').classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    confirmationModal.classList.add('hidden');
+                    itemToDelete = { id: null, type: null };
+                }, 300);
+            }
+
+            async function handleDelete() {
+                if (!itemToDelete.id || !itemToDelete.type) return;
+                const formData = new FormData();
+                formData.append('id', itemToDelete.id);
+                const action = `delete_${itemToDelete.type}`;
+                try {
+                    const response = await fetch(`api.php?action=${action}`, { method: 'POST', body: formData });
+                    const result = await response.json();
+                    if (result.success) {
+                        fetchMonths();
+                    } else {
+                        alert(result.message || 'Failed to delete item.');
+                    }
+                } catch (error) {
+                    console.error('Error deleting item:', error);
+                    alert('An error occurred during deletion.');
+                } finally {
+                    hideModal();
+                }
+            }
+
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('.delete-btn')) {
+                    const button = e.target.closest('.delete-btn');
+                    const id = button.dataset.id;
+                    const type = button.dataset.type;
+                    showModal(id, type);
+                }
+            });
+
+            cancelDeleteBtn.addEventListener('click', hideModal);
+            confirmDeleteBtn.addEventListener('click', handleDelete);
+
+            // --- Form Submission Handler ---
+            const handleFormSubmit = async (form, action) => {
+                const formData = new FormData(form);
+                try {
+                    const response = await fetch(`api.php?action=${action}`, { method: 'POST', body: formData });
+                    const result = await response.json();
+                    if (result.success) {
+                        form.reset();
+                        fetchMonths();
+                    } else {
+                        alert(result.message);
+                    }
+                } catch (error) {
+                    console.error(`Error submitting ${action}:`, error);
+                    alert('An error occurred.');
+                }
+            };
+            
+            addIncomeForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                handleFormSubmit(addIncomeForm, 'add_income');
+            });
+
+            addExpenseForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                handleFormSubmit(addExpenseForm, 'add_expense');
+            });
+
+            // --- Initial Load ---
+            fetchMonths();
+        });
+    </script>
+
+</body>
+</html>
